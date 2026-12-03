@@ -9,12 +9,14 @@ from typing import Iterator
 from requests import Session
 
 from clients.api_manager import ApiManager
+from config.ui_urls import UI_BASE_PAGE_URL
 from data.movies.film_data import generate_film_data
 from data.movies.reviews_data import generate_review
 from data.auth.register_data import get_register_payload, generate_user_db_data
 from data.movies.film_data import generate_movie_db_data
-from models.base_models import MovieResponse, MovieCreate
+from models.base_models import MovieResponse, MovieCreate, ReviewCreate
 from pages.login_page import CinescopeLoginPage
+from pages.movies_page import CinescopeMoviesPage
 from resources.user_creds import SuperAdminCreds
 from entities.user import User
 from constants.roles import Roles
@@ -54,7 +56,7 @@ def test_film(db_helper) -> Iterator[MovieCreate]:
         db_helper.delete_movie(movie_in_db)
 
 @pytest.fixture(scope='function')
-def test_review():
+def test_review() -> ReviewCreate:
     return generate_review()
 
 @pytest.fixture
@@ -70,11 +72,17 @@ def generate_registered_user(api_manager):
     return _create
 
 @pytest.fixture(scope="function")
-def registered_user(api_manager, generate_registered_user):
+def registered_user(generate_registered_user):
     return generate_registered_user()
 
 @pytest.fixture(scope="function")
 def created_film(super_admin, test_film) -> MovieResponse:
+    response = super_admin.api.movies_api.create_movie(test_film)
+    return MovieResponse(**response.json())
+
+@pytest.fixture(scope="function")
+def created_published_film(super_admin, test_film) -> MovieResponse:
+    test_film.published = True
     response = super_admin.api.movies_api.create_movie(test_film)
     return MovieResponse(**response.json())
 
@@ -209,11 +217,11 @@ def context(browser):
     context.tracing.stop(path=trace_path)
     context.close()
 
-@pytest.fixture(scope="function")  # Страница создается для каждого теста
+@pytest.fixture(scope="function")
 def page(context):
     page = context.new_page()
-    yield page  # yield возвращает значение фикстуры, выполнение теста продолжится после yield
-    page.close()  # Страница закрывается
+    yield page
+    page.close()
 
 @pytest.fixture(scope="function")
 def register_page(page: Page) -> CinescopeRegisterPage:
@@ -226,3 +234,11 @@ def login_page(page: Page) -> CinescopeLoginPage:
     login_page = CinescopeLoginPage(page)
     login_page.open()
     return login_page
+
+@pytest.fixture(scope="function")
+def review_page(page: Page, login_page: CinescopeLoginPage, created_published_film, registered_user) -> CinescopeMoviesPage:
+    login_page.login(registered_user.email, registered_user.password)
+    page.wait_for_url(UI_BASE_PAGE_URL)
+    movie_page = CinescopeMoviesPage(page)
+    movie_page.open_movie(created_published_film.id)
+    return movie_page

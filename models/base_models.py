@@ -75,3 +75,8 @@ class MoviesListResponse(BaseModel):
     pageSize: int = Field(..., ge=1, description="Количество фильмов на странице")
     pageCount: int = Field(..., ge=0, description="Общее количество доступных страниц")
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+class ReviewCreate(BaseModel):
+    """Модель для создания отзыва к фильму"""
+    rating: int = Field(..., ge=1, le=5, description="Оценка фильма от 1 до 5")
+    text: str = Field(..., min_length=1, description="Текст отзыва")

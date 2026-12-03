@@ -1,0 +1,20 @@
+# Виртуальные окружения на любом уровне
+**/.venv/
+**/venv/
+**/ENV/
+.env
+
+# Настройки IDE на любом уровне
+**/.idea/
+**/.vscode/
+
+# Кэш Python и тестов
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+
+# Отчеты Allure, трейсы и логи
+**/allure-results/
+**/allure-report/
+**/playwright_trace/
+**/*.log

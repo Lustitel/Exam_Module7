@@ -1,10 +1,12 @@
 import allure
+
+from config.ui_urls import UI_REGISTER_PAGE_URL
 from pages.base_page import BasePage
 
 class CinescopeRegisterPage(BasePage):
     def __init__(self, page):
         super().__init__(page)
-        self.url = f"{self.home_url}register"
+        self.url = UI_REGISTER_PAGE_URL
 
         self.full_name_input = '[data-qa-id="register_full_name_input"]'
         self.email_input = '[data-qa-id="register_email_input"]'

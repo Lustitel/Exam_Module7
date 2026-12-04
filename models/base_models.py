@@ -13,6 +13,7 @@ URL_PATTERN = r"^https?://[^\s/$.?#].[^\s]*$"
 
 class TestUser(BaseModel):
     __test__ = False
+    id: Optional[str] = None
     email: str = Field(..., pattern=EMAIL_PATTERN, description="Email адрес")
     fullName: str = Field(..., min_length=1, max_length=100, description="ФИО")
     password: str = Field(..., min_length=8, max_length=20, description="Пароль")
@@ -75,3 +76,8 @@ class MoviesListResponse(BaseModel):
     pageSize: int = Field(..., ge=1, description="Количество фильмов на странице")
     pageCount: int = Field(..., ge=0, description="Общее количество доступных страниц")
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+class ReviewCreate(BaseModel):
+    """Модель для создания отзыва к фильму"""
+    rating: int = Field(..., ge=1, le=5, description="Оценка фильма от 1 до 5")
+    text: str = Field(..., min_length=1, description="Текст отзыва")

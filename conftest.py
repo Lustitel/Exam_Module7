@@ -9,12 +9,14 @@ from typing import Iterator
 from requests import Session
 
 from clients.api_manager import ApiManager
+from config.ui_urls import UI_BASE_PAGE_URL
 from data.movies.film_data import generate_film_data
 from data.movies.reviews_data import generate_review
 from data.auth.register_data import get_register_payload, generate_user_db_data
 from data.movies.film_data import generate_movie_db_data
-from models.base_models import MovieResponse, MovieCreate
+from models.base_models import MovieResponse, MovieCreate, ReviewCreate
 from pages.login_page import CinescopeLoginPage
+from pages.movies_page import CinescopeMoviesPage
 from resources.user_creds import SuperAdminCreds
 from entities.user import User
 from constants.roles import Roles
@@ -54,27 +56,41 @@ def test_film(db_helper) -> Iterator[MovieCreate]:
         db_helper.delete_movie(movie_in_db)
 
 @pytest.fixture(scope='function')
-def test_review():
+def test_review() -> ReviewCreate:
     return generate_review()
 
 @pytest.fixture
-def generate_registered_user(api_manager):
+def generate_registered_user(api_manager, super_admin):
+    created_users = []
+
     def _create():
         test_user = get_register_payload()
         response = api_manager.auth_api.register_user(test_user).json()
-        test_user.model_copy(update={"id": response["id"]})
-        api_manager.auth_api.authenticate(test_user.email, test_user.password)
+        updated_user = test_user.model_copy(update={"id": response["id"]})
+        api_manager.auth_api.authenticate(updated_user.email, updated_user.password)
+        created_users.append(updated_user)
+        return updated_user
 
-        return test_user
+    yield _create
 
-    return _create
+    for user in created_users:
+        if user.id and super_admin.api.user_api.get_user_info(user.id).json():
+            super_admin.api.user_api.delete_user(user.id)
+
 
 @pytest.fixture(scope="function")
-def registered_user(api_manager, generate_registered_user):
+def registered_user(generate_registered_user):
     return generate_registered_user()
+
 
 @pytest.fixture(scope="function")
 def created_film(super_admin, test_film) -> MovieResponse:
+    response = super_admin.api.movies_api.create_movie(test_film)
+    return MovieResponse(**response.json())
+
+@pytest.fixture(scope="function")
+def created_published_film(super_admin, test_film) -> MovieResponse:
+    test_film.published = True
     response = super_admin.api.movies_api.create_movie(test_film)
     return MovieResponse(**response.json())
 
@@ -187,16 +203,16 @@ def created_test_movie(db_helper):
     if db_helper.get_movie_by_name(movie.name):
         db_helper.delete_movie(movie)
 
-@pytest.fixture(scope="function") #была добавлена в файл conftest.py
+@pytest.fixture(scope="function")
 def delay_between_retries():
-    time.sleep(2)  # Задержка в 2 секунды\ это не обязательно, но
-    yield          # нужно понимать что такая возможность имеется
+    time.sleep(2)
+    yield
 
-@pytest.fixture(scope="session")  # Браузер запускается один раз для всей сессии
+@pytest.fixture(scope="session")
 def browser(playwright):
-    browser = playwright.chromium.launch(headless=False)  # headless=True для CI/CD, headless=False для локальной разработки
-    yield browser  # yield возвращает значение фикстуры, выполнение теста продолжится после yield
-    browser.close()  # Браузер закрывается после завершения всех тестов
+    browser = playwright.chromium.launch(headless=False)
+    yield browser
+    browser.close()
 
 @pytest.fixture(scope="function")
 def context(browser):
@@ -209,11 +225,11 @@ def context(browser):
     context.tracing.stop(path=trace_path)
     context.close()
 
-@pytest.fixture(scope="function")  # Страница создается для каждого теста
+@pytest.fixture(scope="function")
 def page(context):
     page = context.new_page()
-    yield page  # yield возвращает значение фикстуры, выполнение теста продолжится после yield
-    page.close()  # Страница закрывается
+    yield page
+    page.close()
 
 @pytest.fixture(scope="function")
 def register_page(page: Page) -> CinescopeRegisterPage:
@@ -226,3 +242,11 @@ def login_page(page: Page) -> CinescopeLoginPage:
     login_page = CinescopeLoginPage(page)
     login_page.open()
     return login_page
+
+@pytest.fixture(scope="function")
+def review_page(page: Page, login_page: CinescopeLoginPage, created_published_film, registered_user) -> CinescopeMoviesPage:
+    login_page.login(registered_user.email, registered_user.password)
+    page.wait_for_url(UI_BASE_PAGE_URL)
+    movie_page = CinescopeMoviesPage(page)
+    movie_page.open_movie(created_published_film.id)
+    return movie_page

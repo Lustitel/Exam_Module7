@@ -77,4 +77,5 @@ class TestReviews:
 
         with allure.step("Проверить отсутствие отзыва после перезагрузки страницы"):
             page.reload()
+            expect(page.get_by_text("Отзывов нет. Оставьте отзыв первым!")).to_be_visible()
             expect(review_card).to_be_hidden()

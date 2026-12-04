@@ -60,20 +60,28 @@ def test_review() -> ReviewCreate:
     return generate_review()
 
 @pytest.fixture
-def generate_registered_user(api_manager):
+def generate_registered_user(api_manager, super_admin):
+    created_users = []
+
     def _create():
         test_user = get_register_payload()
         response = api_manager.auth_api.register_user(test_user).json()
-        test_user.model_copy(update={"id": response["id"]})
-        api_manager.auth_api.authenticate(test_user.email, test_user.password)
+        updated_user = test_user.model_copy(update={"id": response["id"]})
+        api_manager.auth_api.authenticate(updated_user.email, updated_user.password)
+        created_users.append(updated_user)
+        return updated_user
 
-        return test_user
+    yield _create
 
-    return _create
+    for user in created_users:
+        if user.id and super_admin.api.user_api.get_user_info(user.id).json():
+            super_admin.api.user_api.delete_user(user.id)
+
 
 @pytest.fixture(scope="function")
 def registered_user(generate_registered_user):
     return generate_registered_user()
+
 
 @pytest.fixture(scope="function")
 def created_film(super_admin, test_film) -> MovieResponse:
@@ -195,16 +203,16 @@ def created_test_movie(db_helper):
     if db_helper.get_movie_by_name(movie.name):
         db_helper.delete_movie(movie)
 
-@pytest.fixture(scope="function") #была добавлена в файл conftest.py
+@pytest.fixture(scope="function")
 def delay_between_retries():
-    time.sleep(2)  # Задержка в 2 секунды\ это не обязательно, но
-    yield          # нужно понимать что такая возможность имеется
+    time.sleep(2)
+    yield
 
-@pytest.fixture(scope="session")  # Браузер запускается один раз для всей сессии
+@pytest.fixture(scope="session")
 def browser(playwright):
-    browser = playwright.chromium.launch(headless=False)  # headless=True для CI/CD, headless=False для локальной разработки
-    yield browser  # yield возвращает значение фикстуры, выполнение теста продолжится после yield
-    browser.close()  # Браузер закрывается после завершения всех тестов
+    browser = playwright.chromium.launch(headless=False)
+    yield browser
+    browser.close()
 
 @pytest.fixture(scope="function")
 def context(browser):

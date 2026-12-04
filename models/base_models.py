@@ -13,6 +13,7 @@ URL_PATTERN = r"^https?://[^\s/$.?#].[^\s]*$"
 
 class TestUser(BaseModel):
     __test__ = False
+    id: Optional[str] = None
     email: str = Field(..., pattern=EMAIL_PATTERN, description="Email адрес")
     fullName: str = Field(..., min_length=1, max_length=100, description="ФИО")
     password: str = Field(..., min_length=8, max_length=20, description="Пароль")
